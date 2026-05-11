@@ -1,0 +1,8 @@
+{
+  "appId": "com.webradio.app",
+  "appName": "WebRadio",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

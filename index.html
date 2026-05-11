@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>网络收音机</title>
+    <link rel="manifest" href="/manifest.json">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-card: #0f3460;
+            --accent: #e94560;
+            --accent-glow: rgba(233, 69, 96, 0.4);
+            --text-primary: #fff;
+            --text-secondary: #a0a0b0;
+            --gradient: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--gradient);
+            min-height: 100vh;
+            color: var(--text-primary);
+            overflow-x: hidden;
+        }
+
+        .app {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px 0 30px;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #fff, #e94560);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .player-card {
+            background: var(--bg-card);
+            border-radius: 24px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        }
+
+        .now-playing {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .station-icon {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--bg-secondary);
+            margin: 0 auto 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            box-shadow: 0 0 30px var(--accent-glow);
+            transition: all 0.3s;
+        }
+
+        .station-icon.playing {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 30px var(--accent-glow); }
+            50% { transform: scale(1.05); box-shadow: 0 0 50px var(--accent-glow); }
+        }
+
+        .station-name {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .station-location {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        .visualizer {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+            height: 40px;
+            align-items: flex-end;
+            margin-bottom: 20px;
+        }
+
+        .visualizer-bar {
+            width: 4px;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: height 0.1s;
+        }
+
+        .visualizer.active .visualizer-bar {
+            animation: visualize 0.5s ease-in-out infinite alternate;
+        }
+
+        .visualizer-bar:nth-child(1) { animation-delay: 0s; }
+        .visualizer-bar:nth-child(2) { animation-delay: 0.1s; }
+        .visualizer-bar:nth-child(3) { animation-delay: 0.2s; }
+        .visualizer-bar:nth-child(4) { animation-delay: 0.3s; }
+        .visualizer-bar:nth-child(5) { animation-delay: 0.15s; }
+        .visualizer-bar:nth-child(6) { animation-delay: 0.25s; }
+        .visualizer-bar:nth-child(7) { animation-delay: 0.05s; }
+
+        @keyframes visualize {
+            from { height: 10px; }
+            to { height: 35px; }
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+
+        .play-btn {
+            width: 70px;
+            height: 70px;
+            background: var(--accent);
+            font-size: 1.8rem;
+            box-shadow: 0 5px 25px var(--accent-glow);
+        }
+
+        .play-btn:hover {
+            background: #ff5a75;
+        }
+
+        .play-btn.playing {
+            background: #ff6b6b;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+            padding: 0 10px;
+        }
+
+        .volume-icon {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+        }
+
+        .volume-slider {
+            flex: 1;
+            height: 6px;
+            -webkit-appearance: none;
+            background: var(--bg-secondary);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+        }
+
+        .station-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .list-title {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            color: var(--text-secondary);
+        }
+
+        .station-item {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .station-item:active {
+            transform: scale(0.98);
+        }
+
+        .station-item.playing {
+            border-color: var(--accent);
+            background: linear-gradient(135deg, var(--bg-card), rgba(233, 69, 96, 0.1));
+        }
+
+        .item-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            background: var(--bg-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        .item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .item-name {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .item-country {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+
+        .item-play {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            font-size: 0.9rem;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .status-bar {
+            padding: 15px;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+
+        .status-bar.error {
+            color: #ff6b6b;
+        }
+
+        .status-bar.success {
+            color: #4ade80;
+        }
+
+        .loading-spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--text-secondary);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto;
+        }
+
+        .loading .loading-spinner {
+            display: block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (min-width: 480px) {
+            .app {
+                padding-top: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <h1>📻 网络收音机</h1>
+            <p>全球电台 · 随时随地收听</p>
+        </header>
+
+        <div class="player-card">
+            <div class="now-playing">
+                <div class="station-icon" id="stationIcon">📻</div>
+                <div class="station-name" id="stationName">选择电台</div>
+                <div class="station-location" id="stationLocation">--</div>
+            </div>
+
+            <div class="visualizer" id="visualizer">
+                <div class="visualizer-bar" style="height: 15px;"></div>
+                <div class="visualizer-bar" style="height: 20px;"></div>
+                <div class="visualizer-bar" style="height: 25px;"></div>
+                <div class="visualizer-bar" style="height: 18px;"></div>
+                <div class="visualizer-bar" style="height: 30px;"></div>
+                <div class="visualizer-bar" style="height: 22px;"></div>
+                <div class="visualizer-bar" style="height: 12px;"></div>
+            </div>
+
+            <div class="controls">
+                <button class="control-btn" id="prevBtn">⏮</button>
+                <button class="control-btn play-btn" id="playBtn">▶</button>
+                <button class="control-btn" id="nextBtn">⏭</button>
+            </div>
+
+            <div class="volume-control">
+                <span class="volume-icon">🔈</span>
+                <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="80">
+                <span class="volume-icon">🔊</span>
+            </div>
+        </div>
+
+        <div class="status-bar" id="statusBar">
+            <div class="loading-spinner"></div>
+            <span id="statusText">选择电台开始收听</span>
+        </div>
+
+        <div class="station-list">
+            <div class="list-title">📋 热门电台</div>
+            <div id="stationList"></div>
+        </div>
+    </div>
+
+    <script>
+        const stations = [
+            { id: 1, name: "BBC World Service", country: "英国", icon: "🇬🇧", url: "http://stream.live.vc.bbcmedia.co.uk/bbc_world_service", type: "audio/mp3" },
+            { id: 2, name: "BBC Radio 1", country: "英国", icon: "🇬🇧", url: "http://stream.live.vc.bbcmedia.co.uk/bbc_radio_one", type: "audio/mp3" },
+            { id: 3, name: "NRK P1", country: "挪威", icon: "🇳🇴", url: "https://radio NRK", type: "audio/mp3" },
+            { id: 4, name: "Radio France Intl", country: "法国", icon: "🇫🇷", url: "http://rf.proxycast.org/11031/rfi_mp3_hi.m3u", type: "audio/mp3" },
+            { id: 5, name: "Deutsche Welle", country: "德国", icon: "🇩🇪", url: "https://dwradio2.akamaized.net/dwlive_l128/chunklist.m3u8", type: "application/x-mpegURL" },
+            { id: 6, name: "Radio Japan", country: "日本", icon: "🇯🇵", url: "http://www.nhk.or.jp/radio/config/streaming.xml", type: "audio/mp3" },
+            { id: 7, name: "KBS World Radio", country: "韩国", icon: "🇰🇷", url: "http://serpent0.duckdns.org:8088/stream", type: "audio/mp3" },
+            { id: 8, name: "China Radio Intl", country: "中国", icon: "🇨🇳", url: "http://cri.cnt001.net:8000/CRI-1.mp3", type: "audio/mp3" },
+            { id: 9, name: "Radio Taiwan Intl", country: "台湾", icon: "🇹🇼", url: "http://europa.rti.org.tw/rti_live_1", type: "audio/mp3" },
+            { id: 10, name: "ABC Australia", country: "澳大利亚", icon: "🇦🇺", url: "http://live-radio01.mediahubaustralia.com/2TJW/mp3/", type: "audio/mp3" },
+            { id: 11, name: "CBC Radio One", country: "加拿大", icon: "🇨🇦", url: "http://cbcmp3.ic.llnwd.net/stream/cbcmp3_cbc_r1_tor_hi_mp3", type: "audio/mp3" },
+            { id: 12, name: "Radio New Zealand", country: "新西兰", icon: "🇳🇿", url: "http://radionz-ice.streamguys.com/national.mp3", type: "audio/mp3" }
+        ];
+
+        let currentStation = null;
+        let isPlaying = false;
+        let audio = new Audio();
+
+        const stationIcon = document.getElementById('stationIcon');
+        const stationName = document.getElementById('stationName');
+        const stationLocation = document.getElementById('stationLocation');
+        const playBtn = document.getElementById('playBtn');
+        const visualizer = document.getElementById('visualizer');
+        const statusBar = document.getElementById('statusBar');
+        const statusText = document.getElementById('statusText');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const stationList = document.getElementById('stationList');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        function renderStationList() {
+            stationList.innerHTML = stations.map((s, i) => `
+                <div class="station-item ${currentStation?.id === s.id ? 'playing' : ''}" data-id="${s.id}">
+                    <div class="item-icon">${s.icon}</div>
+                    <div class="item-info">
+                        <div class="item-name">${s.name}</div>
+                        <div class="item-country">${s.country}</div>
+                    </div>
+                    <button class="item-play">${currentStation?.id === s.id && isPlaying ? '⏸' : '▶'}</button>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.station-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const id = parseInt(item.dataset.id);
+                    const station = stations.find(s => s.id === id);
+                    if (station) {
+                        selectStation(station);
+                        if (!isPlaying) play();
+                    }
+                });
+            });
+        }
+
+        function selectStation(station) {
+            currentStation = station;
+            stationIcon.textContent = station.icon;
+            stationName.textContent = station.name;
+            stationLocation.textContent = station.country;
+            audio.src = station.url;
+            renderStationList();
+        }
+
+        function play() {
+            if (!currentStation) {
+                selectStation(stations[0]);
+            }
+            audio.play().then(() => {
+                isPlaying = true;
+                playBtn.textContent = '⏸';
+                playBtn.classList.add('playing');
+                stationIcon.classList.add('playing');
+                visualizer.classList.add('active');
+                statusBar.className = 'status-bar success';
+                statusText.textContent = '正在播放';
+                renderStationList();
+            }).catch(err => {
+                console.log('Play error:', err);
+                statusBar.className = 'status-bar error';
+                statusText.textContent = '播放失败，请尝试其他电台';
+            });
+        }
+
+        function pause() {
+            audio.pause();
+            isPlaying = false;
+            playBtn.textContent = '▶';
+            playBtn.classList.remove('playing');
+            stationIcon.classList.remove('playing');
+            visualizer.classList.remove('active');
+            statusText.textContent = '已暂停';
+            renderStationList();
+        }
+
+        function toggle() {
+            if (isPlaying) pause();
+            else play();
+        }
+
+        function prev() {
+            if (!currentStation) return;
+            const idx = stations.findIndex(s => s.id === currentStation.id);
+            const newIdx = (idx - 1 + stations.length) % stations.length;
+            selectStation(stations[newIdx]);
+            if (isPlaying) play();
+        }
+
+        function next() {
+            if (!currentStation) return;
+            const idx = stations.findIndex(s => s.id === currentStation.id);
+            const newIdx = (idx + 1) % stations.length;
+            selectStation(stations[newIdx]);
+            if (isPlaying) play();
+        }
+
+        playBtn.addEventListener('click', toggle);
+        prevBtn.addEventListener('click', prev);
+        nextBtn.addEventListener('click', next);
+
+        volumeSlider.addEventListener('input', () => {
+            audio.volume = volumeSlider.value / 100;
+        });
+
+        audio.volume = 0.8;
+
+        audio.addEventListener('error', () => {
+            statusBar.className = 'status-bar error';
+            statusText.textContent = '播放失败，请尝试其他电台';
+            isPlaying = false;
+            playBtn.textContent = '▶';
+            playBtn.classList.remove('playing');
+            stationIcon.classList.remove('playing');
+            visualizer.classList.remove('active');
+        });
+
+        audio.addEventListener('waiting', () => {
+            statusBar.className = 'status-bar';
+            statusText.textContent = '正在缓冲...';
+        });
+
+        audio.addEventListener('playing', () => {
+            statusBar.className = 'status-bar success';
+            statusText.textContent = '正在播放';
+        });
+
+        renderStationList();
+    </script>
+</body>
+</html>
